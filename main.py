@@ -7,8 +7,39 @@
 #
 __author__ = "Magic Mystery Muesli"
 __contact__ = "https://woof.tech/@dr_muesli"
-__version__ = 20260501
+__version__ = 20260904
 __license__ = "AGPLv3"
+
+
+
+
+# Einstellungen:
+
+Farbmodus = 0      # Betriebsmodus beim Start (kann auch über optionalen Taster umgeschaltet werden)
+
+boot = True        # Boot LEDs Anzeigen
+low_light = True   # Gedimmter modus für kleine Bauart
+PIXELTEST = False  # einfacher PIXELTEST beim Start
+ANIMATION = True   # 0-Uhr ANIMATION
+FULL_ANI = True    # Animation auf Größe anpassen (nur ab 5 Reihen)
+WIDTH = 9          # Breite der NeoPixel  (sollte sich nicht ändern)
+HEIGHT = 5         # Höhe der NeoPixel
+
+
+      # Festlegen der Position der Stunden und Minuten (muss nicht angepasst werden):
+m01 = [0, 1, 2, 15, 16, 17, 18, 19, 20]  #  1er Minuten
+m02 = [3, 4, 13, 14, 21, 22]             # 10er Minuten
+h01 = [5, 6, 7, 10, 11, 12, 23, 24, 25]  #  1er Stunden
+h02 = [8, 9, 26]                         # 10er Stunden
+
+
+# /Einstellungen
+
+
+Zeit = "0000"             # (nicht ändern)
+logoakt = False           # (nicht ändern)
+synchronisierung = False  # (nicht ändern)
+
 
 from machine import Pin
 from time import sleep
@@ -16,26 +47,20 @@ from neopixel import NeoPixel
 import urandom, random, time
 import network, ntptime
 import machine, os
+from wlan_data import WLAN_NETZE
+if HEIGHT == 5:
+    try:
+        import abc
+        ABC = True
+    except ImportError:
+        ABC = False
+else: ABC = False
 
-
-# Variablen festlegen:
-Farbmodus = 0
-
-m01 = [0, 1, 2, 15, 16, 17, 18, 19, 20]
-m02 = [3, 4, 13, 14, 21, 22]
-h01 = [5, 6, 7, 10, 11, 12, 23, 24, 25]
-h02 = [8, 9, 26]
-
-ofs = 9     # =offset für NeoPixel-Adresse (=0 für 9x3 / =9 für 9x5)
-
-Zeit = "0000"
-boot = True
-logoakt = False  # (nicht ändern)
-synchronisierung = False  # (nicht ändern)
-low_light = True
-pixeltest = False
-WIDTH = 9
-HEIGHT = 3
+PIXEL = WIDTH * HEIGHT
+# offset:
+if HEIGHT >= 5:   ofs = WIDTH                
+elif HEIGHT >= 7: ofs = 2 * WIDTH
+else:             ofs = 0
 
 
 # Konfiguration je nach ESP Modell:
@@ -43,12 +68,13 @@ print(os.uname())
 info = os.uname().machine.lower()
 if "c3" in info:
     print("ESP32-C3-SuperMini erkannt")
-    np = NeoPixel(Pin(4), 27)
+    np = NeoPixel(Pin(4), PIXEL)
     taster = Pin(3, Pin.IN, Pin.PULL_DOWN)
-elif "s2" in info:
+elif "esp32s2" in info:
     print("ESP32-S2-mini erkannt")
-    np = NeoPixel(Pin(16), 45)       # =27 NP bei 9x3 / =45 NP bei 9x5  (Pin gegebenfalls anpassen)
+    np = NeoPixel(Pin(16), PIXEL)            # (Pin gegebenfalls anpassen)
     taster = Pin(0, Pin.IN, Pin.PULL_DOWN)   # Optionaler Tasteranschluss gegen 3,3V (Pin gegebenfalls anpassen)
+
 
     
 # Boot-LED Anzeige:
@@ -64,20 +90,16 @@ def boot_led(pos, status, sleeping):
         sleep(sleeping)
 
 print("Hi !")
-for x in range(26): np[ofs + x] = (0, 0, 0)
+for x in range(PIXEL): np[x] = (0, 0, 0)
 boot_led(0, 1, 0)
 
 sleep(1)  # Sicherheitswartezeit zum reseten bei Fehlern
 
 
 
-#---Abschnitt für WLAN und NTP Zeitabfrage (inkl. So/Wi-Zeitumrechnung):
+# Abschnitt für WLAN und NTP Zeitabfrage (inkl. So/Wi-Zeitumrechnung):
 
 wlan = network.WLAN(network.STA_IF)
-
-
-#   ! WLAN Zugangsdaten sind jetzt extern hinterlegt auf wlan_data.py
-from wlan_data import WLAN_NETZE
 
 
 def wlan_verbinden():
@@ -259,14 +281,14 @@ def snake(Apples = 12):
             snake.pop()
             
         # Rendern/Pixel setzen:
-        for i in range(27): np[ofs + i] = (0,0,0)
+        for i in range(PIXEL): np[i] = (0,0,0)
 
         ax, ay = apple                      # Apfel
         if len(snake) <= Apples:
-            np[ofs + idx(ax, ay)] = (110,8,8) if len(snake)<Apples else (100,100,8)
+            np[idx(ax, ay)] = (110,8,8) if len(snake)<Apples else (100,100,8)
 
         for n,(sx,sy) in enumerate(snake):  # Schlange
-            np[ofs + idx(sx,sy)] = (8,200,8) if n==0 else (3,70,3)
+            np[idx(sx,sy)] = (8,200,8) if n==0 else (3,70,3)
 
         np.write()
         
@@ -283,7 +305,8 @@ def snake(Apples = 12):
         for _ in range(2):
             sleep(0.09)
             if Farbmodus == 3 and taster.value() == 1:
-                Farbmodus = 0
+                Farbmodus += 1
+                if Farbmodus > 4 or (not ABC and Farbmodus > 3): Farbmodus = 0
                 sleep(0.5)
                 return
 
@@ -293,7 +316,7 @@ def snake(Apples = 12):
 # Zufallsgenerator
 def rnd(lst, k):
     k = int(k)
-    k = min(k, len(lst))  #(nicht mehr ziehen als vorhanden)
+    k = min(k, len(lst))  # (nicht mehr ziehen als vorhanden)
     result = []
     pool = lst[:]
     for _ in range(k):
@@ -302,6 +325,8 @@ def rnd(lst, k):
     return result
 
 def modus_haxko():
+    for x in range(PIXEL): np[x] = (0, 0, 0)
+    
     for i in range(11):
         
         if i == 1:
@@ -330,29 +355,36 @@ def modus_haxko():
             np.write()
             sleep(0.3)
         else:
-            for x in range(27):
-                np[ofs + x] = (100, 100, 100)
+            if FULL_ANI:
+                for x in range(PIXEL): np[x] = (100, 100, 100)
+            else:
+                for x in range(27): np[ofs + x] = (100, 100, 100)
             np.write()
             sleep(0.1)
 
         
-        for x in range(27): np[ofs + x] = (0, 0, 0)
+        for x in range(PIXEL): np[x] = (0, 0, 0)
         np.write()
         sleep(0.1)
         
         
 def modus_rauschen():
     for _ in range(150):
-        for x in range(27):
-            for z in rnd([0, 1, 2], 1): y =  z * 40
-            np[ofs + x] = (y, y, y)
+        if FULL_ANI:
+            for x in range(PIXEL):
+                for z in rnd([0, 1, 2], 1): y =  z * 40
+                np[x] = (y, y, y)
+        else:
+            for x in range(27):
+                for z in rnd([0, 1, 2], 1): y =  z * 40
+                np[ofs + x] = (y, y, y)
         np.write()
         sleep(0.02)
         
         
 def modus_balken(bunt=False):
-    for y in range(27):
-        np[ofs + y] = (0, 0, 0)
+    for y in range(PIXEL):
+        np[y] = (0, 0, 0)
     
     for _ in range(4):
         for i in range(16):
@@ -370,29 +402,42 @@ def modus_balken(bunt=False):
             np[ofs + (8 - x)] = (r[z], g[z], b[z])
             np[ofs + (9 + x)] = (r[z], g[z], b[z])
             np[ofs + (26 - x)] = (r[z], g[z], b[z])
+            if FULL_ANI and HEIGHT >= 5:
+                np[x] = (r[z], g[z], b[z])
+                np[36 + x] = (r[z], g[z], b[z])
             np.write()
             
             # Reset + Schatten für nächste Runde vorbereiten:
-            for y in range(27): np[ofs + y] = (0, 0, 0)
+            for y in range(PIXEL): np[y] = (0, 0, 0)
                 
             np[ofs + (8 - x)] = (r[z] // 5, g[z] // 5, b[z] // 5)
             np[ofs + (9 + x)] = (r[z] // 5, g[z] // 5, b[z] // 5)
             np[ofs + (26 - x)] = (r[z] // 5, g[z] // 5, b[z] // 5)
+            if FULL_ANI and HEIGHT >= 5:
+                np[x] = (r[z] // 5, g[z] // 5, b[z] // 5)
+                np[36 + x] = (r[z] // 5, g[z] // 5, b[z] // 5)
+            
             
             sleep(0.07)
-            
-if pixeltest:
-    for x in range(len(np)): np[x] = (0,0,0)
-    for x in range(len(np)):
+
+
+if PIXELTEST:
+    for x in range(PIXEL): np[x] = (0,0,0)
+    for x in range(PIXEL):
         if low_light:
-            np[x] = (90,0,0)
+            np[x] = (10,60,10)
         else:
-            np[x] = (200,0,0)
+            np[x] = (40,160,40)
         np.write()
-        sleep(0.03)
-    for x in range(len(np)): np[x] = (0,0,0)
-        
-        
+        sleep(0.05)
+    for x in range(PIXEL): np[x] = (0,0,0)
+
+
+
+###abc.marquee("HI!", (9,9,9), 0.08)
+
+
+
 while True:
     
     #Zeitabfrage mit führender 0 als String
@@ -409,10 +454,10 @@ while True:
     print("Aktuelle Zeit: " + Zeit)
     zeitwerte = [int(c) for c in Zeit]
 
-
+    for x in range(PIXEL): np[x] = (0,0,0)   # alle Pixel aus
     if Farbmodus == 0 and low_light:
         # alle LEDs zurücksetzen (gedimmt, aus)
-        for x in m01: np[ofs + x] = (7, 1, 1)
+        for x in m01: np[ofs + x] = (6, 1, 1)
         for x in m02: np[ofs + x] = (1, 1, 4)
         for x in h01: np[ofs + x] = (1, 5, 1)
         for x in h02: np[ofs + x] = (6, 3, 1)
@@ -434,7 +479,7 @@ while True:
         for x in rnd(h01, zeitwerte[1]): np[ofs + x] = (90, 0, 100)
         for x in rnd(h02, zeitwerte[0]): np[ofs + x] = (0, 60, 80)
         np.write()
-    elif Farbmodus == 2 and low_light:
+    elif Farbmodus == 2 and low_light:   # Binäruhr
         for x in range(9):
             if akt_Zeit[5] & (1 << x):
                 np[ofs + x] = (10, 70, 10)
@@ -474,7 +519,7 @@ while True:
         for x in rnd(h02, zeitwerte[0]): np[ofs + x] = (0, 150, 200)
         np.write()
     elif Farbmodus == 2:
-        for x in range(9):
+        for x in range(9):         # Binäruhr
             if akt_Zeit[5] & (1 << x):
                 np[ofs + x] = (10, 180, 10)
             else:
@@ -502,18 +547,21 @@ while True:
                 modus_haxko()
             else:
                 Farbmodus += 1
-                if Farbmodus > 3: Farbmodus = 0
+                if Farbmodus > 4 or (not ABC and Farbmodus > 3): Farbmodus = 0
+                # (siehe auch weiterschaltung bei Snake Animation !)
             break
         elif Farbmodus == 2 and x >= 10:  # Sekundentakt für Binäruhr
             break
         
     
-        
     # Erweiterte Animationen unter Farbmodus:
-    if Farbmodus == 3: snake()
+    if Farbmodus == 3:
+        snake()
+    elif Farbmodus == 4 and ABC:
+        abc.marquee(f"{stunden}:{minuten}", (9,9,9), 0.11)
 
     # Animation und Zeitsynchronisierung:
-    if logoakt == False and Zeit == "0000":
+    if logoakt == False and Zeit == "0000" and ANIMATION == True:
         logoakt = True
         sleep(10)
         modus_rauschen()
