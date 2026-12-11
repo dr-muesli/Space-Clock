@@ -7,7 +7,7 @@
 #
 __author__ = "Magic Mystery Muesli"
 __contact__ = "https://woof.tech/@dr_muesli"
-__version__ = 20260904
+__version__ = 20261206
 __license__ = "AGPLv3"
 
 
@@ -19,7 +19,7 @@ Farbmodus = 0      # Betriebsmodus beim Start (kann auch über optionalen Taster
 
 boot = True        # Boot LEDs Anzeigen
 low_light = True   # Gedimmter modus für kleine Bauart
-PIXELTEST = False  # einfacher PIXELTEST beim Start
+PIXELTEST = True   # einfacher PIXELTEST beim Start
 ANIMATION = True   # 0-Uhr ANIMATION
 FULL_ANI = True    # Animation auf Größe anpassen (nur ab 5 Reihen)
 WIDTH = 9          # Breite der NeoPixel  (sollte sich nicht ändern)
@@ -58,8 +58,8 @@ else: ABC = False
 
 PIXEL = WIDTH * HEIGHT
 # offset:
-if HEIGHT >= 5:   ofs = WIDTH                
-elif HEIGHT >= 7: ofs = 2 * WIDTH
+if HEIGHT >= 7:   ofs = 2 * WIDTH
+elif HEIGHT >= 5: ofs = WIDTH
 else:             ofs = 0
 
 
@@ -73,7 +73,7 @@ if "c3" in info:
 elif "esp32s2" in info:
     print("ESP32-S2-mini erkannt")
     np = NeoPixel(Pin(16), PIXEL)            # (Pin gegebenfalls anpassen)
-    taster = Pin(0, Pin.IN, Pin.PULL_DOWN)   # Optionaler Tasteranschluss gegen 3,3V (Pin gegebenfalls anpassen)
+    taster = Pin(12, Pin.IN, Pin.PULL_DOWN)   # Optionaler Tasteranschluss gegen 3,3V (Pin gegebenfalls anpassen)
 
 
     
@@ -431,10 +431,6 @@ if PIXELTEST:
         np.write()
         sleep(0.05)
     for x in range(PIXEL): np[x] = (0,0,0)
-
-
-
-###abc.marquee("HI!", (9,9,9), 0.08)
 
 
 
